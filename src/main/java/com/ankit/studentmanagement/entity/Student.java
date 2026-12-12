@@ -17,6 +17,7 @@ public class Student {
 @GeneratedValue(strategy = GenerationType.SEQUENCE)
 
 private Integer id;
+
 private int age;
 private String name;
 private String email;

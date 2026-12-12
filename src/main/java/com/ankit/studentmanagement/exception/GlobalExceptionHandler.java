@@ -1,11 +1,9 @@
 package com.ankit.studentmanagement.exception;
 
 import jakarta.servlet.http.HttpServletRequest;
-import org.springframework.boot.web.error.Error;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import com.ankit.studentmanagement.dto.response.ErrorResponse;
-import org.springframework.validation.BindingResult;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -17,12 +15,12 @@ import java.util.List;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
     @ExceptionHandler(StudentNotFoundException.class)
-   public ResponseEntity<ErrorResponse> handleStudentNotFoundException(StudentNotFoundException ex, HttpServletRequest request){
+   public ResponseEntity<ErrorResponse> handleStudentNotFoundException(StudentNotFoundException studentNotFoundException, HttpServletRequest request){
         ErrorResponse errorResponse = new ErrorResponse(
                 LocalDateTime.now(),
                 HttpStatus.NOT_FOUND.value(),
                 HttpStatus.NOT_FOUND.getReasonPhrase(),
-                ex.getMessage(),
+                studentNotFoundException.getMessage(),
                 List.of(),
                 request.getRequestURI()
         );
@@ -32,6 +30,20 @@ public class GlobalExceptionHandler {
                         .body(errorResponse);
 
 
+    }
+    @ExceptionHandler(StudentEmailAlreadyExistsException.class)
+
+    public ResponseEntity<ErrorResponse> handleStudentEmailAlreadyExistsException(StudentEmailAlreadyExistsException studentEmailAlreadyExistsException, HttpServletRequest request){
+        ErrorResponse errorResponse = new ErrorResponse(
+                LocalDateTime.now(),
+                HttpStatus.NOT_FOUND.value(),
+                HttpStatus.NOT_FOUND.getReasonPhrase(),
+                studentEmailAlreadyExistsException.getMessage(),
+                List.of(),
+                request.getRequestURI()
+        );
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(errorResponse);
     }
 
     @ExceptionHandler(StudentNotFoundWithEmail.class)
@@ -50,9 +62,9 @@ public class GlobalExceptionHandler {
                         .body(errorResponse);
     }
     @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<ErrorResponse> handleMethodArgumentNotValidException(MethodArgumentNotValidException ex , HttpServletRequest request){
-        var bindingResult = ex.getBindingResult();
-        //var means automatically assign the data tyoe based on the ex.getBindingResult;
+    public ResponseEntity<ErrorResponse> handleMethodArgumentNotValidException(MethodArgumentNotValidException methodArgumentNotValidException, HttpServletRequest request){
+        var bindingResult = methodArgumentNotValidException.getBindingResult();
+        //var means automatically assign the data tyoe based on the methodArgumentNotValidException.getBindingResult;
         List<FieldError> fieldError =bindingResult.getFieldErrors();
         List<String> errors = fieldError.stream()
 //                .map(fieldError::getDefaultMessage)
@@ -74,4 +86,5 @@ public class GlobalExceptionHandler {
 
 
     }
+
 }

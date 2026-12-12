@@ -3,13 +3,18 @@ package com.ankit.studentmanagement.controller;
 import com.ankit.studentmanagement.dto.request.StudentRequest;
 import com.ankit.studentmanagement.dto.response.StudentResponse;
 import com.ankit.studentmanagement.entity.Student;
+import com.ankit.studentmanagement.repository.StudentRepository;
 import com.ankit.studentmanagement.service.StudentService;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.validation.Valid;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -72,16 +77,21 @@ public class StudentController {
 
 
     private final StudentService studentService;
+    private final StudentRepository studentRepository;
 
 
-    public StudentController(StudentService studentService) {
+    public StudentController(StudentService studentService,
+                             StudentRepository studentRepository) {
         this.studentService = studentService;
+        this.studentRepository = studentRepository;
     }
 
     @GetMapping
     public ResponseEntity<Page<StudentResponse>> getAllStudents(@ParameterObject Pageable pageable){
         return ResponseEntity.ok(studentService.getAllStudents(pageable));
     }
+
+
 
     @GetMapping("/{id}")
     public  ResponseEntity<StudentResponse> getStudentById(@PathVariable Integer id){
@@ -125,4 +135,5 @@ public class StudentController {
        StudentResponse student = studentService.findStudentByEmail(email);
        return student;
    }
+
 }
