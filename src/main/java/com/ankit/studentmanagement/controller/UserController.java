@@ -4,6 +4,7 @@ import com.ankit.studentmanagement.dto.request.UserRegisterRequest;
 import com.ankit.studentmanagement.dto.response.UserRegisterResponse;
 import com.ankit.studentmanagement.service.AuthService;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.web.bind.annotation.*;
 
@@ -32,8 +33,9 @@ public class UserController {
 //    }
 
     @GetMapping("/hello")
-    public String sayHello(){
-        return "Hello";
+    public String sayHello(Authentication authentication){
+
+        return "Hello , you are logged in as " + authentication.getName();
     }
 
 
