@@ -26,7 +26,7 @@ public class User {
     private String username;
 
     @Column(
-            nullable = false
+            nullable = true
     )
     String password;
 
@@ -39,4 +39,16 @@ public class User {
              inverseJoinColumns = @JoinColumn(name = "role_id")
      )
      Set<Role> roleSet = new HashSet<>();
+
+
+     private String email;
+     private String providerSubject;
+     private String provider;
+
+    public User(String username, String email,  String provider ,String providerSubject) {
+        this.username = username;
+        this.email = email;
+        this.provider = provider;
+        this.providerSubject = providerSubject;
+    }
 }

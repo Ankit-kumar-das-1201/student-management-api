@@ -10,4 +10,6 @@ public interface UserRepository extends JpaRepository<User, Integer> {
 
     @EntityGraph(attributePaths = "roleSet")
     Optional<User> findByUsername(String username);
+
+    Optional<User> findByProviderAndProviderSubject(String provider, String providerSubject);
 }
