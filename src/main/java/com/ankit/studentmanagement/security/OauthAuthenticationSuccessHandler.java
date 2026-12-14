@@ -4,8 +4,6 @@ import com.ankit.studentmanagement.entity.User;
 import com.ankit.studentmanagement.repository.UserRepository;
 import com.ankit.studentmanagement.service.JwtService;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import jakarta.servlet.FilterChain;
-import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;

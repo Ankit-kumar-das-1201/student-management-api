@@ -40,39 +40,7 @@ public class SecurityConfig {
         return provider;
     }
 
-//    @Bean
-//    public SecurityFilterChain securityFilterChain(
-//            HttpSecurity httpSecurity,
-//            DaoAuthenticationProvider provider,
-//            JwtAuthenticationConverter jwtAuthenticationConverter,
-//            CustomOidcUserService customOidcUserService
-//    ) throws Exception {
-//
-//        httpSecurity
-//                .csrf(csrf -> csrf.disable())
-//                .authenticationProvider(provider)
-//                .authorizeHttpRequests(auth -> auth
-//                        .requestMatchers(
-//                                "/",
-//                                "/api/users/register",
-//                                "/auth/login",
-//                                "/oauth2/**",
-//                                "/login/**"
-//                        ).permitAll()
-//                        .anyRequest().authenticated()
-//                )
-//                .oauth2Login(oauth -> oauth
-//                        .userInfoEndpoint(userInfo ->
-//                                userInfo.oidcUserService(customOidcUserService)
-//                        )
-//                        .defaultSuccessUrl("/profile", true)
-//                )
-//                .oauth2ResourceServer(oauth -> oauth
-//                        .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter))
-//                );
-//
-//        return httpSecurity.build();
-//    }
+
 @Bean
 public SecurityFilterChain securityFilterChain(
         HttpSecurity httpSecurity,
@@ -87,8 +55,7 @@ public SecurityFilterChain securityFilterChain(
             .authorizeHttpRequests(auth -> auth
                     .requestMatchers(
                             "/",
-                            "/api/users/register",
-                            "/auth/login",
+                            "/api/v1/auth/**",
                             "/oauth2/**",
                             "/login/**"
                     ).permitAll()
@@ -98,11 +65,12 @@ public SecurityFilterChain securityFilterChain(
                     .userInfoEndpoint(userInfo ->
                             userInfo.oidcUserService(customOidcUserService)
                     )
-                    .defaultSuccessUrl("/api/users/profile", true)
+                    .defaultSuccessUrl("/api/v1/users/me", true)
                     .failureHandler((request, response, exception) -> {
                         exception.printStackTrace();
                         response.sendRedirect("/login?error");
                     })
+
             )
             .oauth2ResourceServer(oauth -> oauth
                     .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter))
