@@ -1,24 +1,30 @@
 package com.ankit.studentmanagement.controller;
 
+import com.ankit.studentmanagement.dto.request.LoginRequest;
 import com.ankit.studentmanagement.dto.request.StudentRequest;
+import com.ankit.studentmanagement.dto.request.UserRegisterRequest;
+import com.ankit.studentmanagement.dto.response.LoginResponse;
 import com.ankit.studentmanagement.dto.response.StudentResponse;
+import com.ankit.studentmanagement.entity.Role;
+import com.ankit.studentmanagement.repository.RoleRepository;
 import com.ankit.studentmanagement.repository.StudentRepository;
+import com.ankit.studentmanagement.repository.UserRepository;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.resttestclient.TestRestTemplate;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
-import org.springframework.http.HttpEntity;
-import org.springframework.http.HttpMethod;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
+import org.springframework.http.*;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.utility.DockerImageName;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
+
 import java.util.List;
 import java.util.Objects;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.http.HttpMethod.*;
 
@@ -26,89 +32,73 @@ import static org.springframework.http.HttpMethod.*;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class StudentIntegrationTest {
 
-    @Autowired
-    private StudentRepository studentRepository;    @Container
+    @Container
     @ServiceConnection
     static PostgreSQLContainer<?> postgreSQLContainer
             = new PostgreSQLContainer<>(DockerImageName.parse("postgres:16-alpine"));
 
     @Autowired
-    TestRestTemplate testRestTemplate;
+    private StudentRepository studentRepository;
+
+    @Autowired
+    private UserRepository userRepository;
+
+    @Autowired
+    private RoleRepository roleRepository;
+
+    @Autowired
+    private TestRestTemplate testRestTemplate;
+
+    private HttpHeaders authHeaders;
+
+    @BeforeEach
+    void setUpAuth() {
+        studentRepository.deleteAll();
+        userRepository.deleteAll();
+
+        if (roleRepository.findByName("ROLE_USER").isEmpty()) {
+            Role userRole = new Role();
+            userRole.setName("ROLE_USER");
+            roleRepository.save(userRole);
+        }
+
+        UserRegisterRequest registerRequest = new UserRegisterRequest();
+        registerRequest.setUsername("testuser");
+        registerRequest.setPassword("Test@1234");
+        testRestTemplate.postForEntity("/api/v1/auth/register", registerRequest, Void.class);
+
+        LoginRequest loginRequest = new LoginRequest();
+        loginRequest.setUsername("testuser");
+        loginRequest.setPassword("Test@1234");
+        ResponseEntity<LoginResponse> loginResponse =
+                testRestTemplate.postForEntity("/api/v1/auth/login", loginRequest, LoginResponse.class);
+
+        String token = Objects.requireNonNull(loginResponse.getBody()).getAccessToken();
+        authHeaders = new HttpHeaders();
+        authHeaders.setBearerAuth(token);
+        authHeaders.setContentType(MediaType.APPLICATION_JSON);
+    }
+
     @Test
-    void canEstablishConnection(){
+    void canEstablishConnection() {
         assertThat(postgreSQLContainer.isCreated()).isTrue();
         assertThat(postgreSQLContainer.isRunning()).isTrue();
     }
 
-//    @Test
-//    void shouldCreateStudent(){
-//        StudentRequest studentRequest = new StudentRequest(
-//                "Person9" ,
-//                "person9@gmail.com",
-//                90
-//        );
-//        //when
-//        ResponseEntity<Void> createStudentResponse =
-//                testRestTemplate.exchange(
-//                        "/api/students",
-//                        HttpMethod.POST,
-//                        new HttpEntity<>(studentRequest),
-//                        Void.class
-//                );
-//        //then
-//        assertThat(createStudentResponse.getStatusCode()).isEqualTo(HttpStatus.CREATED);
-//        //get all studentRequest
-//        our controller returns a paginated response:
-//        Page<StudentResponse>
-//        But Page is an interface, not a concrete class that Jackson can instantiate directly.
-//        ResponseEntity<Page<StudentResponse>> allStudentResponse = testRestTemplate.exchange(
-//                "/api/students",
-//                HttpMethod.GET,
-//                null,
-//                new ParameterizedTypeReference<Page<StudentResponse>>() {},
-//                Void.class
-//        );
-//        assertThat(allStudentResponse.getStatusCode()).isEqualTo(HttpStatus.OK);
-//
-//        StudentResponse student = allStudentResponse.getBody()
-//                .getContent()
-//                .stream()
-//                .filter(s -> s.email().equals(studentRequest.email()))
-//                .findFirst()
-//                .orElseThrow();
-//
-//        //comparison of student we created with studentRequest
-//        assertThat(student.name()).isEqualTo(studentRequest.name());
-//        assertThat(student.email()).isEqualTo(studentRequest.email());
-//        assertThat(student.age()).isEqualTo(studentRequest.age());
-//    }
     @Test
     void shouldCreateStudent() {
+        StudentRequest studentRequest = new StudentRequest("Person9", "person9@gmail.com", 90);
 
-        StudentRequest studentRequest = new StudentRequest(
-                "Person9",
-                "person9@gmail.com",
-                90
-        );
-
-        //when
         ResponseEntity<StudentResponse> createStudentResponse =
                 testRestTemplate.exchange(
-                        "/api/students",
+                        "/api/v1/students",
                         POST,
-                        new HttpEntity<>(studentRequest),
+                        new HttpEntity<>(studentRequest, authHeaders),
                         StudentResponse.class
                 );
 
-        //then
-        assertThat(createStudentResponse.getStatusCode())
-                .isEqualTo(HttpStatus.CREATED);
-
-        StudentResponse student = createStudentResponse.getBody();
-
-        assertThat(student).isNotNull();
-
-        //comparison of student we created with studentRequest
+        assertThat(createStudentResponse.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        StudentResponse student = Objects.requireNonNull(createStudentResponse.getBody());
         assertThat(student.name()).isEqualTo(studentRequest.name());
         assertThat(student.email()).isEqualTo(studentRequest.email());
         assertThat(student.age()).isEqualTo(studentRequest.age());
@@ -116,150 +106,103 @@ class StudentIntegrationTest {
 
     @Test
     void shouldUpdateStudent() {
-
-        // Create a student
-        StudentRequest studentRequest =
-                new StudentRequest(
-                        "Person 10",
-                        "person10@gmail.com",
-                        90
-                );
+        StudentRequest studentRequest = new StudentRequest("Person 10", "person10@gmail.com", 90);
 
         ResponseEntity<StudentResponse> createResponse =
                 testRestTemplate.exchange(
-                        "/api/students",
+                        "/api/v1/students",
                         POST,
-                        new HttpEntity<>(studentRequest),
+                        new HttpEntity<>(studentRequest, authHeaders),
                         StudentResponse.class
                 );
 
-        assertThat(createResponse.getStatusCode())
-                .isEqualTo(HttpStatus.CREATED);
+        assertThat(createResponse.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        Integer studentId = Objects.requireNonNull(createResponse.getBody()).id();
 
-        // Getting  the ID of the created student
-        StudentResponse createdStudent =
-                Objects.requireNonNull(createResponse.getBody());
+        StudentRequest updatedRequest = new StudentRequest("Person 10 Updated", "person10updated@gmail.com", 95);
 
-        Integer studentId = createdStudent.id();
-
-        // Prepare updated student details
-        StudentRequest updatedRequest =
-                new StudentRequest(
-                        "Person 10 Updated",
-                        "person10updated@gmail.com",
-                        95
-                );
-
-        //  Send PUT request
         ResponseEntity<StudentResponse> updateResponse =
                 testRestTemplate.exchange(
-                        "/api/students/" + studentId,
-                        HttpMethod.PUT,
-                        new HttpEntity<>(updatedRequest),
+                        "/api/v1/students/" + studentId,
+                        PUT,
+                        new HttpEntity<>(updatedRequest, authHeaders),
                         StudentResponse.class
                 );
 
-        assertThat(updateResponse.getStatusCode())
-                .isEqualTo(HttpStatus.OK);
+        assertThat(updateResponse.getStatusCode()).isEqualTo(HttpStatus.OK);
 
-        // Fetch the student again
         ResponseEntity<StudentResponse> getResponse =
                 testRestTemplate.exchange(
-                        "/api/students/" + studentId,
-                        HttpMethod.GET,
-                        null,
+                        "/api/v1/students/" + studentId,
+                        GET,
+                        new HttpEntity<>(authHeaders),
                         StudentResponse.class
                 );
 
-        System.out.println("Status: " + updateResponse.getStatusCode());
-        System.out.println("Response: " + updateResponse.getBody());
-        assertThat(getResponse.getStatusCode())
-                .isEqualTo(HttpStatus.OK);
-
-        StudentResponse updatedStudent =
-                Objects.requireNonNull(getResponse.getBody());
-
-        //  Verify updated data
-        assertThat(updatedStudent.name())
-                .isEqualTo("Person 10 Updated");
-
-        assertThat(updatedStudent.email())
-                .isEqualTo("person10updated@gmail.com");
-
-        assertThat(updatedStudent.age())
-                .isEqualTo(95);
+        assertThat(getResponse.getStatusCode()).isEqualTo(HttpStatus.OK);
+        StudentResponse updatedStudent = Objects.requireNonNull(getResponse.getBody());
+        assertThat(updatedStudent.name()).isEqualTo("Person 10 Updated");
+        assertThat(updatedStudent.email()).isEqualTo("person10updated@gmail.com");
+        assertThat(updatedStudent.age()).isEqualTo(95);
     }
 
-
     @Test
-    void shouldUpdateStudentByMe(){
-        StudentRequest createStudent = new StudentRequest(
-                "Person12",
-                "person12@gmail.com",
-                50
-        );
-        ResponseEntity<StudentResponse> studentResponseResponseEntity =
+    void shouldUpdateStudentByMe() {
+        StudentRequest createStudent = new StudentRequest("Person12", "person12@gmail.com", 50);
+
+        ResponseEntity<StudentResponse> createResponse =
                 testRestTemplate.exchange(
-                        "/api/students",
+                        "/api/v1/students",
                         POST,
-                        new HttpEntity<>(createStudent),
+                        new HttpEntity<>(createStudent, authHeaders),
                         StudentResponse.class
                 );
-        assertThat(studentResponseResponseEntity.getStatusCode()).isEqualTo(HttpStatus.CREATED);
-        Integer studentId = studentResponseResponseEntity.getBody().id();
+        assertThat(createResponse.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        Integer studentId = Objects.requireNonNull(createResponse.getBody()).id();
 
-        StudentRequest updateStudent = new StudentRequest(
-                "Updated Person12",
-                "updatedperson12@gmail.com",
-                50
-        );
-        ResponseEntity<StudentResponse> studentResponseResponseEntity1 =
+        StudentRequest updateStudent = new StudentRequest("Updated Person12", "updatedperson12@gmail.com", 50);
+
+        ResponseEntity<StudentResponse> updateResponse =
                 testRestTemplate.exchange(
-                        "/api/students/" + studentId,
+                        "/api/v1/students/" + studentId,
                         PUT,
-                        new HttpEntity<>(updateStudent),
+                        new HttpEntity<>(updateStudent, authHeaders),
                         StudentResponse.class
                 );
-        assertThat(studentResponseResponseEntity1.getStatusCode()).isEqualTo(HttpStatus.OK);
-        StudentResponse verfiedStudent = studentResponseResponseEntity1.getBody();
-
-        assertThat(verfiedStudent.age()).isEqualTo(updateStudent.age());
-        assertThat(verfiedStudent.email()).isEqualTo(updateStudent.email());
-        assertThat(verfiedStudent.name()).isEqualTo(updateStudent.name());
-
+        assertThat(updateResponse.getStatusCode()).isEqualTo(HttpStatus.OK);
+        StudentResponse verifiedStudent = Objects.requireNonNull(updateResponse.getBody());
+        assertThat(verifiedStudent.age()).isEqualTo(updateStudent.age());
+        assertThat(verifiedStudent.email()).isEqualTo(updateStudent.email());
+        assertThat(verifiedStudent.name()).isEqualTo(updateStudent.name());
     }
 
     @Test
-    void shouldReturnStudentsWithPagination(){
-        studentRepository.deleteAll();
-        List<StudentRequest> studentRequestList =List.of(
-                new StudentRequest(
-                        "Person14","person14@gmail.com",40),
-                new StudentRequest(
-                        "Person15","person15@gmail.com",50),
-                new StudentRequest(
-                        "Person16","person16@gmail.com",60)
+    void shouldReturnStudentsWithPagination() {
+        List<StudentRequest> studentRequestList = List.of(
+                new StudentRequest("Person14", "person14@gmail.com", 40),
+                new StudentRequest("Person15", "person15@gmail.com", 50),
+                new StudentRequest("Person16", "person16@gmail.com", 60)
         );
-        for(StudentRequest studentRequest : studentRequestList){
-            ResponseEntity<StudentResponse> studentResponseResponseEntity =
+        for (StudentRequest studentRequest : studentRequestList) {
+            ResponseEntity<StudentResponse> response =
                     testRestTemplate.exchange(
-                            "/api/students",
+                            "/api/v1/students",
                             POST,
-                            new HttpEntity<>(studentRequest),
+                            new HttpEntity<>(studentRequest, authHeaders),
                             StudentResponse.class
                     );
-            assertThat(studentResponseResponseEntity.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+            assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         }
 
-        ResponseEntity<JsonNode> studentResponseResponseEntity =
+        ResponseEntity<JsonNode> pageResponse =
                 testRestTemplate.exchange(
-                        "/api/students?page=0&size=2",
+                        "/api/v1/students?page=0&size=2",
                         GET,
-                        null,
+                        new HttpEntity<>(authHeaders),
                         JsonNode.class
                 );
-        assertThat(studentResponseResponseEntity.getStatusCode()).isEqualTo(HttpStatus.OK);
-        JsonNode body = studentResponseResponseEntity.getBody();
+        assertThat(pageResponse.getStatusCode()).isEqualTo(HttpStatus.OK);
+        JsonNode body = Objects.requireNonNull(pageResponse.getBody());
 
         assertThat(body.get("content").size()).isEqualTo(2);
         assertThat(body.get("totalElements").asInt()).isEqualTo(3);
@@ -268,46 +211,37 @@ class StudentIntegrationTest {
         assertThat(body.get("size").asInt()).isEqualTo(2);
     }
 
-
     @Test
     void deleteStudent() {
-
-        StudentRequest studentRequest = new StudentRequest(
-                "Person 11",
-                "person11@gmail.com",
-                50
-        );
+        StudentRequest studentRequest = new StudentRequest("Person 11", "person11@gmail.com", 50);
 
         ResponseEntity<StudentResponse> createResponse =
                 testRestTemplate.exchange(
-                        "/api/students",
+                        "/api/v1/students",
                         POST,
-                        new HttpEntity<>(studentRequest),
+                        new HttpEntity<>(studentRequest, authHeaders),
                         StudentResponse.class
                 );
 
         assertThat(createResponse.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        Integer studentId = Objects.requireNonNull(createResponse.getBody()).id();
 
-       StudentResponse createdStudent = Objects.requireNonNull(createResponse.getBody());
-       Integer studentId = createdStudent.id();
+        ResponseEntity<StudentResponse> deleteResponse =
+                testRestTemplate.exchange(
+                        "/api/v1/students/" + studentId,
+                        DELETE,
+                        new HttpEntity<>(authHeaders),
+                        StudentResponse.class
+                );
+        assertThat(deleteResponse.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
 
-       ResponseEntity<StudentResponse> studentResponseResponseEntity  =
-               testRestTemplate.exchange(
-                       "/api/students/" + studentId,
-                       HttpMethod.DELETE,
-                       null,
-                       StudentResponse.class
-               );
-       assertThat(studentResponseResponseEntity.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
-
-       ResponseEntity<StudentResponse> getDeletedStudentId =
-               testRestTemplate.exchange(
-                       "/api/students/" + studentId,
-                       GET,
-                       null,
-                       StudentResponse.class
-               );
-       assertThat(getDeletedStudentId.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
-
+        ResponseEntity<StudentResponse> getDeletedResponse =
+                testRestTemplate.exchange(
+                        "/api/v1/students/" + studentId,
+                        GET,
+                        new HttpEntity<>(authHeaders),
+                        StudentResponse.class
+                );
+        assertThat(getDeletedResponse.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
     }
 }
