@@ -6,18 +6,26 @@ import com.ankit.studentmanagement.service.impl.CustomUserDetailsService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
-import org.springframework.security.oauth2.jwt.*;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.security.oauth2.jwt.JwtValidators;
+import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
+import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -29,7 +37,8 @@ import java.util.List;
 
 @Configuration
 public class SecurityConfig {
-    @Value("${app.frontend-url}")
+
+    @Value("${app.frontend-url:${FRONTEND_URL:http://localhost:5173}}")
     private String frontendUrl;
 
     @Bean
@@ -48,7 +57,6 @@ public class SecurityConfig {
         return provider;
     }
 
-
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
@@ -61,52 +69,58 @@ public class SecurityConfig {
         source.registerCorsConfiguration("/**", config);
         return source;
     }
-@Bean
-public SecurityFilterChain securityFilterChain(
-        HttpSecurity httpSecurity,
-        DaoAuthenticationProvider provider,
-        JwtAuthenticationConverter jwtAuthenticationConverter,
-        CustomOidcUserService customOidcUserService,
-        JwtService jwtService
-) throws Exception {
 
-    httpSecurity
-            .cors(Customizer.withDefaults())
-            .csrf(csrf -> csrf.disable())
-            .authenticationProvider(provider)
-            .authorizeHttpRequests(auth -> auth
-                    .requestMatchers(
-                            "/",
-                            "/error",
-                            "/api/v1/auth/**",
-                            "/oauth2/**",
-                            "/login/**",
-                            "/v3/api-docs/**",
-                            "/swagger-ui/**",
-                            "/swagger-ui.html"
-                    ).permitAll()
-                    .anyRequest().authenticated()
-            )
-            .oauth2Login(oauth -> oauth
-                    .userInfoEndpoint(userInfo ->
-                            userInfo.oidcUserService(customOidcUserService)
-                    )
-                            .successHandler((request, response, authentication) -> {
-                                String token = jwtService.generateToken(authentication);
-                                response.sendRedirect(frontendUrl + "/login?token=" + token);
-                            })
-                    .failureHandler((request, response, exception) -> {
-                        exception.printStackTrace();
-                        response.sendRedirect("/login?error");
-                    })
+    @Bean
+    public SecurityFilterChain securityFilterChain(
+            HttpSecurity httpSecurity,
+            DaoAuthenticationProvider provider,
+            CustomOidcUserService customOidcUserService,
+            JwtService jwtService,
+            JwtAuthenticationConverter jwtAuthenticationConverter
+    ) throws Exception {
+        httpSecurity
+                .cors(Customizer.withDefaults())
+                .csrf(csrf -> csrf.disable())
+                .sessionManagement(session ->
+                        session.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED)
+                )
+                .authenticationProvider(provider)
+                .authorizeHttpRequests(auth -> auth
+                        .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                        .requestMatchers(
+                                "/",
+                                "/error",
+                                "/api/v1/auth/**",
+                                "/oauth2/**",
+                                "/login/**",
+                                "/v3/api-docs/**",
+                                "/swagger-ui/**",
+                                "/swagger-ui.html"
+                        ).permitAll()
+                        .anyRequest().authenticated()
+                )
+                .exceptionHandling(ex -> ex
+                        .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED))
+                )
+                .oauth2Login(oauth -> oauth
+                        .userInfoEndpoint(userInfo ->
+                                userInfo.oidcUserService(customOidcUserService)
+                        )
+                        .successHandler((request, response, authentication) -> {
+                            String token = jwtService.generateToken(authentication);
+                            response.sendRedirect(frontendUrl + "/login?token=" + token);
+                        })
+                        .failureHandler((request, response, exception) -> {
+                            exception.printStackTrace();
+                            response.sendRedirect(frontendUrl + "/login?error");
+                        })
+                )
+                .oauth2ResourceServer(oauth -> oauth
+                        .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter))
+                );
 
-            )
-            .oauth2ResourceServer(oauth -> oauth
-                    .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter))
-            );
-
-    return httpSecurity.build();
-}
+        return httpSecurity.build();
+    }
 
     @Bean
     public SecretKey jwtSecretKey(@Value("${jwt.secret}") String secret) {
@@ -116,7 +130,8 @@ public SecurityFilterChain securityFilterChain(
 
     @Bean
     public AuthenticationManager authenticationManager(
-            DaoAuthenticationProvider authenticationProvider) {
+            DaoAuthenticationProvider authenticationProvider
+    ) {
         return new ProviderManager(authenticationProvider);
     }
 
