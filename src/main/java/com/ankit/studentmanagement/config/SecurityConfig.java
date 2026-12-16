@@ -77,6 +77,7 @@ public SecurityFilterChain securityFilterChain(
             .authorizeHttpRequests(auth -> auth
                     .requestMatchers(
                             "/",
+                            "/error",
                             "/api/v1/auth/**",
                             "/oauth2/**",
                             "/login/**",
