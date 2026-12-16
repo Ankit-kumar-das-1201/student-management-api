@@ -13,4 +13,6 @@ public interface UserRepository extends JpaRepository<User, Integer> {
 
     @EntityGraph(attributePaths = "roleSet")
     Optional<User> findByProviderAndProviderSubject(String provider, String providerSubject);
+
+    boolean existsByUsername(String username);
 }

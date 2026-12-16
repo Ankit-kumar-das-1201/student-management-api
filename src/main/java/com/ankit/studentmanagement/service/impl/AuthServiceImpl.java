@@ -7,9 +7,11 @@ import com.ankit.studentmanagement.entity.User;
 import com.ankit.studentmanagement.repository.RoleRepository;
 import com.ankit.studentmanagement.repository.UserRepository;
 import com.ankit.studentmanagement.service.AuthService;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Optional;
 
@@ -17,40 +19,37 @@ import java.util.Optional;
 public class AuthServiceImpl implements AuthService {
 
     private UserRepository userRepository;
-    private PasswordEncoder passwordEncoder ;
+    private PasswordEncoder passwordEncoder;
 
     private RoleRepository roleRepository;
 
-    public AuthServiceImpl(UserRepository userRepository,  RoleRepository roleRepository,  PasswordEncoder passwordEncoder) {
+    public AuthServiceImpl(UserRepository userRepository, RoleRepository roleRepository, PasswordEncoder passwordEncoder) {
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
         this.passwordEncoder = passwordEncoder;
     }
 
     @Override
-    public UserRegisterResponse register(UserRegisterRequest userRegisterRequest){
-   User user =  new User();
-   user.setUsername(userRegisterRequest.getUsername());
+    public UserRegisterResponse register(UserRegisterRequest userRegisterRequest) {
+        if (userRepository.existsByUsername(userRegisterRequest.getUsername())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Username already exists");
+        }
 
-   String encodedPassword =
-           passwordEncoder.encode(userRegisterRequest.getPassword());
-
-   user.setPassword(encodedPassword);
-   user.setEnabled(true);
+        User user = new User();
+        user.setUsername(userRegisterRequest.getUsername());
+        user.setPassword(passwordEncoder.encode(userRegisterRequest.getPassword()));
+        user.setEnabled(true);
 
         Role role = roleRepository.findByName("ROLE_USER")
                 .orElseThrow(() -> new RuntimeException("Role not found"));
         user.getRoleSet().add(role);
 
+        userRepository.save(user);
 
+        UserRegisterResponse userRegisterResponse = new UserRegisterResponse();
+        userRegisterResponse.setUsername(user.getUsername());
+        userRegisterResponse.setMessage("User saved successfully");
 
-   userRepository.save(user);
-
-   UserRegisterResponse userRegisterResponse =
-           new UserRegisterResponse();
-   userRegisterResponse.setUsername(user.getUsername());
-   userRegisterResponse.setMessage("User saved successfully");
-
-   return userRegisterResponse;
+        return userRegisterResponse;
     }
 }
