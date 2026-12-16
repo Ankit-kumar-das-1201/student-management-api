@@ -4,6 +4,7 @@ import com.ankit.studentmanagement.dto.request.UserRegisterRequest;
 import com.ankit.studentmanagement.dto.response.UserRegisterResponse;
 import com.ankit.studentmanagement.entity.Role;
 import com.ankit.studentmanagement.entity.User;
+import com.ankit.studentmanagement.exception.DuplicateResourceException;
 import com.ankit.studentmanagement.repository.RoleRepository;
 import com.ankit.studentmanagement.repository.UserRepository;
 import com.ankit.studentmanagement.service.AuthService;
@@ -32,7 +33,7 @@ public class AuthServiceImpl implements AuthService {
     @Override
     public UserRegisterResponse register(UserRegisterRequest userRegisterRequest) {
         if (userRepository.existsByUsername(userRegisterRequest.getUsername())) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Username already exists");
+            throw new DuplicateResourceException("Username already exists");
         }
 
         User user = new User();

@@ -62,29 +62,40 @@ public class GlobalExceptionHandler {
                         .body(errorResponse);
     }
     @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<ErrorResponse> handleMethodArgumentNotValidException(MethodArgumentNotValidException methodArgumentNotValidException, HttpServletRequest request){
+    public ResponseEntity<ErrorResponse> handleMethodArgumentNotValidException(MethodArgumentNotValidException methodArgumentNotValidException, HttpServletRequest request) {
         var bindingResult = methodArgumentNotValidException.getBindingResult();
         //var means automatically assign the data tyoe based on the methodArgumentNotValidException.getBindingResult;
-        List<FieldError> fieldError =bindingResult.getFieldErrors();
+        List<FieldError> fieldError = bindingResult.getFieldErrors();
         List<String> errors = fieldError.stream()
-//                .map(fieldError::getDefaultMessage)
-//                .map(error -> error.getDefaultMessage())
                 .map(FieldError::getDefaultMessage)
                 .toList();
         ErrorResponse errorResponse = new ErrorResponse(
                 LocalDateTime.now(),
-                    HttpStatus.BAD_REQUEST.value(),
-                    HttpStatus.BAD_REQUEST.getReasonPhrase(),
-                    "Validation Failed",
-                   errors,
+                HttpStatus.BAD_REQUEST.value(),
+                HttpStatus.BAD_REQUEST.getReasonPhrase(),
+                "Validation Failed",
+                errors,
                 request.getRequestURI()
         );
         return
                 ResponseEntity
                         .status(HttpStatus.BAD_REQUEST)
                         .body(errorResponse);
-
-
     }
-
+    @ExceptionHandler(DuplicateResourceException.class)
+    public ResponseEntity<ErrorResponse> handleDuplicateResource(
+            DuplicateResourceException ex,
+            HttpServletRequest request
+    ) {
+        ErrorResponse response = new ErrorResponse(
+                LocalDateTime.now(),
+                HttpStatus.CONFLICT.value(),
+                HttpStatus.CONFLICT.getReasonPhrase(),
+                ex.getMessage(),
+                List.of(),
+                request.getRequestURI()
+        );
+        return new ResponseEntity<>(response, HttpStatus.CONFLICT);
+    }
 }
+
